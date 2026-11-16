@@ -15,7 +15,620 @@
 <link>https://equitableequations.com/posts.html</link>
 </image>
 <generator>quarto-1.7.32</generator>
-<lastBuildDate>Mon, 09 Nov 2026 06:00:00 GMT</lastBuildDate>
+<lastBuildDate>Mon, 16 Nov 2026 06:00:00 GMT</lastBuildDate>
+<item>
+  <title>Ridge regression in R</title>
+  <dc:creator>Andrew Gard</dc:creator>
+  <link>https://equitableequations.com/posts/2026-11-16/</link>
+  <description><![CDATA[ 
+
+
+
+
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb1" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">library</span>(tidymodels)</span>
+<span id="cb1-2"><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">library</span>(ISLR2)</span>
+<span id="cb1-3"><span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># glmnet must also be installed but need not be loaded</span></span>
+<span id="cb1-4"></span>
+<span id="cb1-5"><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">set.seed</span>(<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>) <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># For reproducibility</span></span></code></pre></div>
+</div>
+<p><strong>Ridge regression</strong> addresses model instability by pushing coefficients slightly toward zero. Check out <a href="https://youtu.be/joVq2ND11v8">this video</a> for a deeper explanation of why this might be desirable. TL/DR: it’s the bias-variance tradeoff.</p>
+<p>In this post, I’ll model graduation rates at various US colleges using the <code>ISLR2::College</code> data set. We start by splitting the data.</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb2" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1">split <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">initial_split</span>(College)</span>
+<span id="cb2-2">split <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># 582 training obs, 195 testing obs</span></span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>&lt;Training/Testing/Total&gt;
+&lt;582/195/777&gt;</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb4" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1">train <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">training</span>(split)</span>
+<span id="cb4-2">test <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">testing</span>(split)</span>
+<span id="cb4-3"></span>
+<span id="cb4-4"><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">glimpse</span>(train)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rows: 582
+Columns: 18
+$ Private     &lt;fct&gt; Yes, No, Yes, No, Yes, Yes, No, Yes, Yes, Yes, Yes, Yes, Y…
+$ Apps        &lt;dbl&gt; 657, 1401, 344, 4216, 427, 2929, 8681, 1457, 1243, 2425, 4…
+$ Accept      &lt;dbl&gt; 537, 1239, 264, 2290, 385, 1834, 6695, 1045, 947, 1818, 35…
+$ Enroll      &lt;dbl&gt; 113, 605, 97, 736, 143, 622, 2408, 345, 324, 601, 913, 225…
+$ Top10perc   &lt;dbl&gt; 37, 10, 11, 20, 18, 20, 10, 27, 50, 62, 13, 24, 25, 57, 42…
+$ Top25perc   &lt;dbl&gt; 90, 34, 42, 52, 38, 56, 35, 50, 77, 93, 33, 42, 55, 81, 64…
+$ F.Undergrad &lt;dbl&gt; 1039, 3716, 500, 4296, 581, 2738, 15701, 1109, 1129, 2110,…
+$ P.Undergrad &lt;dbl&gt; 466, 675, 331, 1027, 533, 1662, 1823, 502, 74, 95, 1446, 2…
+$ Outstate    &lt;dbl&gt; 12474, 7100, 12600, 5130, 12700, 12600, 7799, 14990, 17163…
+$ Room.Board  &lt;dbl&gt; 5678, 4380, 5520, 4690, 5800, 5610, 3403, 4980, 3891, 5150…
+$ Books       &lt;dbl&gt; 630, 540, 630, 600, 450, 450, 537, 450, 525, 500, 570, 600…
+$ Personal    &lt;dbl&gt; 1278, 2948, 2250, 1450, 700, 3160, 2605, 550, 975, 490, 11…
+$ PhD         &lt;dbl&gt; 53, 63, 77, 73, 81, 90, 77, 77, 76, 94, 66, 55, 94, 81, 91…
+$ Terminal    &lt;dbl&gt; 71, 88, 80, 75, 85, 90, 84, 98, 92, 96, 83, 60, 95, 91, 91…
+$ S.F.Ratio   &lt;dbl&gt; 11.9, 19.4, 10.4, 17.9, 10.3, 15.1, 21.0, 21.5, 10.1, 9.6,…
+$ perc.alumni &lt;dbl&gt; 19, 0, 7, 18, 37, 9, 16, 21, 57, 20, 14, 19, 15, 41, 40, 3…
+$ Expend      &lt;dbl&gt; 10613, 5389, 9773, 5125, 11758, 9084, 5569, 7502, 13965, 1…
+$ Grad.Rate   &lt;dbl&gt; 72, 36, 43, 56, 84, 84, 54, 64, 77, 93, 66, 67, 65, 70, 86…</code></pre>
+</div>
+</div>
+<p>Since we’ll be using tidymodels, we need to create a <em>model specification</em> (basically a custom modeling function) and a <em>recipe</em> (instructions for preprocessing) before bundling the two together into a <em>workflow.</em></p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb6" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1">my_ridge <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">linear_reg</span>(</span>
+<span id="cb6-2">  <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">engine =</span> <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"glmnet"</span>,</span>
+<span id="cb6-3">  <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">mixture =</span> <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>, <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># zero for ridge, one for lasso</span></span>
+<span id="cb6-4">  <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">penalty =</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">tune</span>()) </span>
+<span id="cb6-5"></span>
+<span id="cb6-6">my_rec <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">recipe</span>(Grad.Rate <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">~</span>., <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">data =</span> train) <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">|&gt;</span> </span>
+<span id="cb6-7">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">step_zv</span>(<span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">all_predictors</span>()) <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">|&gt;</span> </span>
+<span id="cb6-8">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">step_dummy</span>(<span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">all_nominal_predictors</span>()) <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">|&gt;</span> </span>
+<span id="cb6-9">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">step_normalize</span>(<span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">all_numeric_predictors</span>())</span>
+<span id="cb6-10"></span>
+<span id="cb6-11">my_wf <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">workflow</span>(<span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">spec =</span> my_ridge,</span>
+<span id="cb6-12">                  <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">preprocessor =</span> my_rec)</span></code></pre></div>
+</div>
+<p>When we fit our model, our preprocessing steps will be automatically applied. When we make predictions, the workflow will know when to use training data (for instance in computing means and sds for z-scores) and when to use new observations. Tidymodels is built to prevent data leakage, which is one if its main features.</p>
+<p>Next we identify a good penalty value using cross validation.</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb7" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># create split</span></span>
+<span id="cb7-2">folds <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">vfold_cv</span>(</span>
+<span id="cb7-3">  train,</span>
+<span id="cb7-4">  <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">v =</span> <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">10</span>,</span>
+<span id="cb7-5">  <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">repeats =</span> <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">5</span>) </span>
+<span id="cb7-6">folds <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># 10 folds 5 times for 50 rows</span></span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>#  10-fold cross-validation repeated 5 times 
+# A tibble: 50 × 3
+   splits           id      id2   
+   &lt;list&gt;           &lt;chr&gt;   &lt;chr&gt; 
+ 1 &lt;split [523/59]&gt; Repeat1 Fold01
+ 2 &lt;split [523/59]&gt; Repeat1 Fold02
+ 3 &lt;split [524/58]&gt; Repeat1 Fold03
+ 4 &lt;split [524/58]&gt; Repeat1 Fold04
+ 5 &lt;split [524/58]&gt; Repeat1 Fold05
+ 6 &lt;split [524/58]&gt; Repeat1 Fold06
+ 7 &lt;split [524/58]&gt; Repeat1 Fold07
+ 8 &lt;split [524/58]&gt; Repeat1 Fold08
+ 9 &lt;split [524/58]&gt; Repeat1 Fold09
+10 &lt;split [524/58]&gt; Repeat1 Fold10
+# ℹ 40 more rows</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb9" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1">tune_results <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">tune_grid</span>(</span>
+<span id="cb9-2">  my_wf, </span>
+<span id="cb9-3">  folds</span>
+<span id="cb9-4">)</span>
+<span id="cb9-5">tune_results <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># 10 results per fold per rep</span></span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># Tuning results
+# 10-fold cross-validation repeated 5 times 
+# A tibble: 50 × 5
+   splits           id      id2    .metrics          .notes          
+   &lt;list&gt;           &lt;chr&gt;   &lt;chr&gt;  &lt;list&gt;            &lt;list&gt;          
+ 1 &lt;split [523/59]&gt; Repeat1 Fold01 &lt;tibble [20 × 5]&gt; &lt;tibble [0 × 4]&gt;
+ 2 &lt;split [523/59]&gt; Repeat1 Fold02 &lt;tibble [20 × 5]&gt; &lt;tibble [0 × 4]&gt;
+ 3 &lt;split [524/58]&gt; Repeat1 Fold03 &lt;tibble [20 × 5]&gt; &lt;tibble [0 × 4]&gt;
+ 4 &lt;split [524/58]&gt; Repeat1 Fold04 &lt;tibble [20 × 5]&gt; &lt;tibble [0 × 4]&gt;
+ 5 &lt;split [524/58]&gt; Repeat1 Fold05 &lt;tibble [20 × 5]&gt; &lt;tibble [0 × 4]&gt;
+ 6 &lt;split [524/58]&gt; Repeat1 Fold06 &lt;tibble [20 × 5]&gt; &lt;tibble [0 × 4]&gt;
+ 7 &lt;split [524/58]&gt; Repeat1 Fold07 &lt;tibble [20 × 5]&gt; &lt;tibble [0 × 4]&gt;
+ 8 &lt;split [524/58]&gt; Repeat1 Fold08 &lt;tibble [20 × 5]&gt; &lt;tibble [0 × 4]&gt;
+ 9 &lt;split [524/58]&gt; Repeat1 Fold09 &lt;tibble [20 × 5]&gt; &lt;tibble [0 × 4]&gt;
+10 &lt;split [524/58]&gt; Repeat1 Fold10 &lt;tibble [20 × 5]&gt; &lt;tibble [0 × 4]&gt;
+# ℹ 40 more rows</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb11" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1">tune_results<span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">$</span>.metrics[[<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>]] <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># results for fold 1 rep 1</span></span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 20 × 5
+    penalty .metric .estimator .estimate .config         
+      &lt;dbl&gt; &lt;chr&gt;   &lt;chr&gt;          &lt;dbl&gt; &lt;chr&gt;           
+ 1 1.02e-10 rmse    standard      11.4   pre0_mod01_post0
+ 2 1.02e-10 rsq     standard       0.442 pre0_mod01_post0
+ 3 1.28e- 9 rmse    standard      11.4   pre0_mod02_post0
+ 4 1.28e- 9 rsq     standard       0.442 pre0_mod02_post0
+ 5 7.19e- 9 rmse    standard      11.4   pre0_mod03_post0
+ 6 7.19e- 9 rsq     standard       0.442 pre0_mod03_post0
+ 7 4.55e- 8 rmse    standard      11.4   pre0_mod04_post0
+ 8 4.55e- 8 rsq     standard       0.442 pre0_mod04_post0
+ 9 3.69e- 7 rmse    standard      11.4   pre0_mod05_post0
+10 3.69e- 7 rsq     standard       0.442 pre0_mod05_post0
+11 3.14e- 6 rmse    standard      11.4   pre0_mod06_post0
+12 3.14e- 6 rsq     standard       0.442 pre0_mod06_post0
+13 7.73e- 5 rmse    standard      11.4   pre0_mod07_post0
+14 7.73e- 5 rsq     standard       0.442 pre0_mod07_post0
+15 1.30e- 3 rmse    standard      11.4   pre0_mod08_post0
+16 1.30e- 3 rsq     standard       0.442 pre0_mod08_post0
+17 2.44e- 2 rmse    standard      11.4   pre0_mod09_post0
+18 2.44e- 2 rsq     standard       0.442 pre0_mod09_post0
+19 7.71e- 1 rmse    standard      11.4   pre0_mod10_post0
+20 7.71e- 1 rsq     standard       0.442 pre0_mod10_post0</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb13" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1">rmse_path <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">collect_metrics</span>(tune_results) <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">|&gt;</span> </span>
+<span id="cb13-2">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">filter</span>(.metric <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">==</span> <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"rmse"</span>)</span>
+<span id="cb13-3"></span>
+<span id="cb13-4"><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">ggplot</span>(rmse_path, <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">aes</span>(<span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">x =</span> penalty,</span>
+<span id="cb13-5">                      <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">y =</span> mean)) <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span> </span>
+<span id="cb13-6">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">geom_point</span>() <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span> </span>
+<span id="cb13-7">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">geom_line</span>()<span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span></span>
+<span id="cb13-8">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">scale_x_log10</span>(<span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">labels =</span> scales<span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">::</span><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">label_log</span>()) <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span></span>
+<span id="cb13-9">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">labs</span>(<span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">x =</span> <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"Penalty (log scale)"</span>,</span>
+<span id="cb13-10">       <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">y =</span> <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"CV error"</span>) <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span></span>
+<span id="cb13-11">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">theme_minimal</span>()</span></code></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://equitableequations.com/posts/2026-11-16/index_files/figure-html/unnamed-chunk-3-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="480"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The default range for <img src="https://latex.codecogs.com/png.latex?lambda"> doesn’t appear to include the ideal value. We need to consider larger values until we see RMSE begin to increase.</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb14" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1">my_grid <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">data.frame</span>(</span>
+<span id="cb14-2">  <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">penalty =</span> <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">10</span><span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">^</span><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">seq</span>(<span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>, <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">length.out =</span> <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">20</span>)</span>
+<span id="cb14-3">)</span>
+<span id="cb14-4"></span>
+<span id="cb14-5">tune_results <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">tune_grid</span>(</span>
+<span id="cb14-6">  my_wf, </span>
+<span id="cb14-7">  folds,</span>
+<span id="cb14-8">  <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">grid =</span> my_grid</span>
+<span id="cb14-9">)</span>
+<span id="cb14-10"></span>
+<span id="cb14-11">rmse_path <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">collect_metrics</span>(tune_results) <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">|&gt;</span> </span>
+<span id="cb14-12">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">filter</span>(.metric <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">==</span> <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"rmse"</span>)</span>
+<span id="cb14-13"></span>
+<span id="cb14-14"><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">ggplot</span>(rmse_path, <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">aes</span>(<span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">x =</span> penalty,</span>
+<span id="cb14-15">                      <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">y =</span> mean)) <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span> </span>
+<span id="cb14-16">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">geom_point</span>() <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span> </span>
+<span id="cb14-17">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">geom_line</span>()<span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span></span>
+<span id="cb14-18">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">scale_x_log10</span>(<span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">labels =</span> scales<span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">::</span><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">label_log</span>()) <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span></span>
+<span id="cb14-19">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">labs</span>(<span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">x =</span> <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"Penalty"</span>,</span>
+<span id="cb14-20">       <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">y =</span> <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"Test error"</span>) <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span></span>
+<span id="cb14-21">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">theme_minimal</span>()</span></code></pre></div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="https://equitableequations.com/posts/2026-11-16/index_files/figure-html/unnamed-chunk-4-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="480"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The optimal value of <img src="https://latex.codecogs.com/png.latex?%5Clambda"> occurs around <img src="https://latex.codecogs.com/png.latex?10%5E%7B-.5%7D%20%5Capprox%203.16">. We add that parameter value to our workflow using <code>select_best()</code> and <code>finalize_workflow()</code>.</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb15" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1">best_lambda <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">select_best</span>(</span>
+<span id="cb15-2">  tune_results,</span>
+<span id="cb15-3">  <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">metric =</span> <span class="st" style="color: #20794D;
+background-color: null;
+font-style: inherit;">"rmse"</span></span>
+<span id="cb15-4">  )</span>
+<span id="cb15-5">best_lambda <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># a tibble</span></span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 1 × 2
+  penalty .config         
+    &lt;dbl&gt; &lt;chr&gt;           
+1    2.34 pre0_mod14_post0</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb17" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1">my_wf_final <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> my_wf <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">|&gt;</span> </span>
+<span id="cb17-2">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">finalize_workflow</span>(best_lambda)</span>
+<span id="cb17-3">my_wf_final</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>══ Workflow ════════════════════════════════════════════════════════════════════
+Preprocessor: Recipe
+Model: linear_reg()
+
+── Preprocessor ────────────────────────────────────────────────────────────────
+3 Recipe Steps
+
+• step_zv()
+• step_dummy()
+• step_normalize()
+
+── Model ───────────────────────────────────────────────────────────────────────
+Linear Regression Model Specification (regression)
+
+Main Arguments:
+  penalty = 2.33572146909012
+  mixture = 0
+
+Computational engine: glmnet </code></pre>
+</div>
+</div>
+<p>We’re finally ready to fit the model using training data.</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb19" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1">my_wf_fit <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> my_wf_final <span class="sc" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">|&gt;</span> </span>
+<span id="cb19-2">  <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">fit</span>(<span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">data =</span> train)</span>
+<span id="cb19-3"></span>
+<span id="cb19-4"><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">tidy</span>(my_wf_fit) <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># attractive results</span></span></code></pre></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>
+Attaching package: 'Matrix'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>The following objects are masked from 'package:tidyr':
+
+    expand, pack, unpack</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Loaded glmnet 5.0</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 18 × 3
+   term        estimate penalty
+   &lt;chr&gt;          &lt;dbl&gt;   &lt;dbl&gt;
+ 1 (Intercept)   65.3      2.34
+ 2 Apps           1.78     2.34
+ 3 Accept         0.595    2.34
+ 4 Enroll         0.487    2.34
+ 5 Top10perc      2.07     2.34
+ 6 Top25perc      1.44     2.34
+ 7 F.Undergrad   -0.464    2.34
+ 8 P.Undergrad   -2.31     2.34
+ 9 Outstate       3.33     2.34
+10 Room.Board     2.20     2.34
+11 Books         -0.387    2.34
+12 Personal      -1.27     2.34
+13 PhD            1.15     2.34
+14 Terminal      -0.337    2.34
+15 S.F.Ratio      0.746    2.34
+16 perc.alumni    3.51     2.34
+17 Expend        -1.00     2.34
+18 Private_Yes    1.40     2.34</code></pre>
+</div>
+</div>
+<p>Finally, we can check the performance of our model using the test set.</p>
+<div class="cell" data-layout-align="center">
+<div class="sourceCode cell-code" id="cb24" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1">results <span class="ot" style="color: #003B4F;
+background-color: null;
+font-style: inherit;">&lt;-</span> <span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">augment</span>(my_wf_fit, <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">new_data =</span> test)</span>
+<span id="cb24-2"><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">glimpse</span>(results) <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># the test test plus model predictions</span></span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rows: 195
+Columns: 19
+$ .pred       &lt;dbl&gt; 72.36819, 57.01236, 81.67487, 66.47180, 76.88495, 63.56072…
+$ Private     &lt;fct&gt; Yes, Yes, Yes, Yes, Yes, Yes, No, No, Yes, Yes, No, Yes, Y…
+$ Apps        &lt;dbl&gt; 1038, 582, 2652, 1179, 1267, 619, 12809, 1734, 1879, 2496,…
+$ Accept      &lt;dbl&gt; 839, 498, 1900, 780, 1080, 516, 10308, 1729, 1658, 1402, 8…
+$ Enroll      &lt;dbl&gt; 227, 172, 484, 290, 385, 219, 3761, 951, 497, 531, 546, 48…
+$ Top10perc   &lt;dbl&gt; 30, 21, 44, 38, 44, 20, 24, 12, 36, 53, 12, 37, 11, 15, 20…
+$ Top25perc   &lt;dbl&gt; 63, 44, 77, 64, 73, 51, 49, 52, 69, 95, 36, 68, 28, 55, 50…
+$ F.Undergrad &lt;dbl&gt; 973, 799, 1707, 1130, 1306, 1251, 22593, 3602, 1950, 2121,…
+$ P.Undergrad &lt;dbl&gt; 306, 78, 44, 638, 28, 767, 7585, 939, 38, 69, 824, 49, 74,…
+$ Outstate    &lt;dbl&gt; 15595, 10468, 17080, 9690, 12572, 11208, 7434, 3460, 13353…
+$ Room.Board  &lt;dbl&gt; 4400, 3380, 4440, 4785, 4552, 4124, 4850, 2650, 4173, 8124…
+$ Books       &lt;dbl&gt; 300, 660, 400, 600, 400, 350, 700, 450, 540, 600, 660, 350…
+$ Personal    &lt;dbl&gt; 500, 1800, 600, 1000, 400, 1615, 2100, 1000, 821, 850, 180…
+$ PhD         &lt;dbl&gt; 79, 40, 73, 60, 79, 55, 88, 57, 78, 83, 57, 80, 63, 66, 76…
+$ Terminal    &lt;dbl&gt; 84, 41, 91, 84, 87, 65, 93, 60, 83, 93, 62, 80, 63, 68, 71…
+$ S.F.Ratio   &lt;dbl&gt; 11.3, 11.5, 9.9, 13.3, 15.3, 12.7, 18.9, 19.6, 12.7, 10.3,…
+$ perc.alumni &lt;dbl&gt; 23, 15, 41, 21, 32, 25, 5, 5, 40, 33, 16, 17, 13, 19, 19, …
+$ Expend      &lt;dbl&gt; 11644, 8991, 11711, 7940, 9305, 6584, 4602, 4739, 9220, 12…
+$ Grad.Rate   &lt;dbl&gt; 80, 52, 76, 74, 68, 65, 48, 48, 71, 91, 46, 63, 35, 75, 58…</code></pre>
+</div>
+<div class="sourceCode cell-code" id="cb26" style="background: #f1f3f5;"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><span class="fu" style="color: #4758AB;
+background-color: null;
+font-style: inherit;">rmse</span>(results, </span>
+<span id="cb26-2">     <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">truth =</span> Grad.Rate,</span>
+<span id="cb26-3">     <span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">estimate =</span> .pred) <span class="co" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;"># compare predictions with observations</span></span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 1 × 3
+  .metric .estimator .estimate
+  &lt;chr&gt;   &lt;chr&gt;          &lt;dbl&gt;
+1 rmse    standard        13.6</code></pre>
+</div>
+</div>
+<p>This result is a slight improvement over simple linear regression.</p>
+<p>Want to watch me explain all this? I’ve got you covered:</p>
+<iframe width="560" height="315" src="https://www.youtube.com/embed/qE-lC_jlXk8?si=GfTqgVuFKKT9eD7m" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
+</iframe>
+
+
+
+ ]]></description>
+  <category>Machine learning</category>
+  <category>tidymodels</category>
+  <guid>https://equitableequations.com/posts/2026-11-16/</guid>
+  <pubDate>Mon, 16 Nov 2026 06:00:00 GMT</pubDate>
+  <media:content url="https://equitableequations.com/posts/2026-11-16/ridge in r thumb.png" medium="image" type="image/png" height="81" width="144"/>
+</item>
 <item>
   <title>What is ridge regression?</title>
   <dc:creator>Andrew Gard</dc:creator>
@@ -27,7 +640,7 @@
 
 <iframe width="560" height="315" src="https://www.youtube.com/embed/joVq2ND11v8?si=45FR1HdH9HDGqjW2" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts59913"><i class="bi bi-download"></i> Download slides </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts63946"><i class="bi bi-download"></i> Download slides </button></p>
 
 
 
@@ -1055,7 +1668,7 @@ font-style: inherit;">"#595959"</span></span>
 <p>Want to watch and listen to me explain this stuff? Check out my vid:</p>
 <iframe width="560" height="315" src="https://www.youtube.com/embed/eLqbK-BExFk?si=momu6jwXS8-k-Zpk" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts54882"><i class="bi bi-download"></i> Download quarto notes </button> <button class="btn btn-default downloadthis  " id="dnldts13069"><i class="bi bi-download"></i> Download html notes </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts57683"><i class="bi bi-download"></i> Download quarto notes </button> <button class="btn btn-default downloadthis  " id="dnldts4749"><i class="bi bi-download"></i> Download html notes </button></p>
 
 
 </section>
@@ -1080,7 +1693,7 @@ font-style: inherit;">"#595959"</span></span>
 <p>Sometimes linear regression gives poor results even when the data comes from a linear relationship. I’ll explain why and then show you what you can do about it.</p>
 <iframe width="560" height="315" src="https://www.youtube.com/embed/hBqEECNP5mQ?si=tFJEWFTZhY-RGNAj" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts38263"><i class="bi bi-download"></i> Download slides </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts6829"><i class="bi bi-download"></i> Download slides </button></p>
 
 
 
@@ -1101,7 +1714,7 @@ font-style: inherit;">"#595959"</span></span>
 
 <iframe width="560" height="315" src="https://www.youtube.com/embed/U1LxW3DWn1M?si=itcYKAcIrBIkMQ0o" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts51975"><i class="bi bi-download"></i> Download slides </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts12654"><i class="bi bi-download"></i> Download slides </button></p>
 
 
 
@@ -2105,7 +2718,7 @@ font-style: inherit;">collect_metrics</span>()</span></code></pre></div>
 <p>Want to hear me explain all of this? Here’s the vid corresponding to this post:</p>
 <iframe width="560" height="315" src="https://www.youtube.com/embed/fRj8dr-aSsU?si=Sk6hpWQa70A98l6-" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts57791"><i class="bi bi-download"></i> Download Quarto </button> <button class="btn btn-default downloadthis  " id="dnldts47491"><i class="bi bi-download"></i> Download html </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts53017"><i class="bi bi-download"></i> Download Quarto </button> <button class="btn btn-default downloadthis  " id="dnldts23880"><i class="bi bi-download"></i> Download html </button></p>
 
 
 </section>
@@ -2636,7 +3249,7 @@ font-style: inherit;">FALSE</span>)</span></code></pre></div>
 <p>If something here isn’t clear, there’s a good chance you’ll find an explanation in my vid on the subject:</p>
 <iframe width="560" height="315" src="https://www.youtube.com/embed/Nkjy6UFKJsc?si=7OCFQeMoxzYjsK_l" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts54169"><i class="bi bi-download"></i> Download scooby.xlsx </button> <button class="btn btn-default downloadthis  " id="dnldts2023"><i class="bi bi-download"></i> Download Quarto </button> <button class="btn btn-default downloadthis  " id="dnldts17316"><i class="bi bi-download"></i> Download html </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts33482"><i class="bi bi-download"></i> Download scooby.xlsx </button> <button class="btn btn-default downloadthis  " id="dnldts9970"><i class="bi bi-download"></i> Download Quarto </button> <button class="btn btn-default downloadthis  " id="dnldts42227"><i class="bi bi-download"></i> Download html </button></p>
 <p>This post will be cross-listed on <a href="https://www.r-bloggers.com/">R-bloggers</a>, a site that I totally recommend.</p>
 
 
@@ -2965,7 +3578,7 @@ font-style: inherit;">"(chicken|hog)s"</span>)</span></code></pre></div>
 <p>If something here isn’t clear, there’s a good chance you’ll find an explanation in my vid on the subject:</p>
 <iframe width="560" height="315" src="https://www.youtube.com/embed/wy0cEKYeaF8?si=RktCufxzNGzK8UEi" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts64172"><i class="bi bi-download"></i> Download Quarto </button> <button class="btn btn-default downloadthis  " id="dnldts25292"><i class="bi bi-download"></i> Download html </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts7728"><i class="bi bi-download"></i> Download Quarto </button> <button class="btn btn-default downloadthis  " id="dnldts40981"><i class="bi bi-download"></i> Download html </button></p>
 <p>This post will be cross-listed on <a href="https://www.r-bloggers.com/">R-bloggers</a>, a site that I totally recommend.</p>
 
 
@@ -3046,7 +3659,7 @@ font-style: inherit;">theme_minimal</span>()</span></code></pre></div>
 </div>
 </div>
 </div>
-<p><button class="btn btn-default downloadthis  " id="dnldts33044"><i class="bi bi-download"></i> Download slides </button> <button class="btn btn-default downloadthis  " id="dnldts41970"><i class="bi bi-download"></i> Download practice plots </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts54292"><i class="bi bi-download"></i> Download slides </button> <button class="btn btn-default downloadthis  " id="dnldts36151"><i class="bi bi-download"></i> Download practice plots </button></p>
 
 
 
@@ -3073,33 +3686,33 @@ font-style: inherit;">theme_minimal</span>()</span></code></pre></div>
 </div>
 <ul>
 <li><p>Data manipulation with R:</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts35543"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts25039"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts45724"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts42165"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Getting started with ggplot:</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts36311"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts6857"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts54004"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts60618"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Single-variable plots with ggplot2:</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts18839"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts10854"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts21371"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts50341"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Quantitative vs categorical plots with ggplot2:</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts25388"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts6051"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts212"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts59356"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Introducing the pipe:</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts13586"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts28664"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts61406"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts21526"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Grouped summaries in R:</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts8992"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts25844"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts61261"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts56738"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Grouped filters and mutates</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts49840"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts4099"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts31008"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts39147"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Tidying data with <code>pivot_longer</code>:</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts51718"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts17647"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts25032"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts26862"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Tidying data with <code>pivot_wider</code>:</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts56893"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts34340"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts27712"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts42517"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Mutating joins:</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts59132"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts38260"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts28263"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts4856"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Filtering joins</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts35063"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts61097"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts31464"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts22044"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Working with dates and times</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts35197"><i class="bi bi-download"></i> Download optical.csv </button> <button class="btn btn-default downloadthis  " id="dnldts27413"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts53126"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts34176"><i class="bi bi-download"></i> Download optical.csv </button> <button class="btn btn-default downloadthis  " id="dnldts1794"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts58753"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Working with strings</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts55340"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts46183"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts54323"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts38679"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 <li><p>Working with factors</p>
-<p><button class="btn btn-default downloadthis  " id="dnldts31964"><i class="bi bi-download"></i> Download scooby.xlsx </button> <button class="btn btn-default downloadthis  " id="dnldts9867"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts56150"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
+<p><button class="btn btn-default downloadthis  " id="dnldts43638"><i class="bi bi-download"></i> Download scooby.xlsx </button> <button class="btn btn-default downloadthis  " id="dnldts56431"><i class="bi bi-download"></i> Download html notes </button> <button class="btn btn-default downloadthis  " id="dnldts4396"><i class="bi bi-download"></i> Download quarto notes </button></p></li>
 </ul>
 
 
@@ -3124,7 +3737,7 @@ font-style: inherit;">theme_minimal</span>()</span></code></pre></div>
 <p>Quarto lets you write and save code while also adding text, images, and other content to contextualize what you’re doing. It makes it easy to create attractive public-facing versions of your data work. My advice is to always work inside of a Quarto document when building your R skills.</p>
 <iframe width="560" height="315" src="https://www.youtube.com/embed/w5vBoaN6t-M?si=1HmMNFWiIRoBpCnW" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts13651"><i class="bi bi-download"></i> Download erykah.xlsx </button> <button class="btn btn-default downloadthis  " id="dnldts4276"><i class="bi bi-download"></i> Download notes </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts34908"><i class="bi bi-download"></i> Download erykah.xlsx </button> <button class="btn btn-default downloadthis  " id="dnldts55568"><i class="bi bi-download"></i> Download notes </button></p>
 
 
 
@@ -3146,7 +3759,7 @@ font-style: inherit;">theme_minimal</span>()</span></code></pre></div>
 <p>I’ve decided to start updating my introductory-level content, much of which was recorded early in the 2020 pandemic. When completed, I expect to have a complete course in data science with R, roughly paralleling what you might find in a sophomore-level university course for students with some statistical knowledge but not necessarily and programming experience.</p>
 <iframe width="560" height="315" src="https://www.youtube.com/embed/ftb7u_JuJwg?si=dON-HYvqMeF0Ped6" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts36972"><i class="bi bi-download"></i> Download amy.csv </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts40780"><i class="bi bi-download"></i> Download amy.csv </button></p>
 
 
 
@@ -3427,7 +4040,7 @@ font-style: inherit;">85</span>)</span></code></pre></div>
 <p>Prefer to have this all clearly explained in a short vid? I’ve got you covered:</p>
 <iframe width="560" height="315" src="https://www.youtube.com/embed/Z_11FDzyn7k?si=6wco1eMthtb-Rskj" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts55550"><i class="bi bi-download"></i> Download slides </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts58626"><i class="bi bi-download"></i> Download slides </button></p>
 <p>This post will be cross-listed on <a href="https://www.r-bloggers.com/">R-bloggers</a>, a site that I totally recommend.</p>
 
 
@@ -3450,7 +4063,7 @@ font-style: inherit;">85</span>)</span></code></pre></div>
 
 <p>This week, I’m writing a function that generates a short help file for any stats concept the user specifies. While prompting ChatGPT to do this isn’t particularly hard, the process spotlights some important and interesting aspects of embedding such prompts inside of functions. I had a great time learning about <code>interpolate()</code>, in particular.</p>
 <p><iframe width="560" height="315" src="https://www.youtube.com/embed/KrIkDPBg9Zk?si=xemfivqMi38eMHyJ" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen=""></iframe></p>
-<p><button class="btn btn-default downloadthis  " id="dnldts13905"><i class="bi bi-download"></i> Download script </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts17794"><i class="bi bi-download"></i> Download script </button></p>
 
 
 
@@ -3473,7 +4086,7 @@ font-style: inherit;">85</span>)</span></code></pre></div>
 
 <iframe width="560" height="315" src="https://www.youtube.com/embed/UPtMr8eOr5U?si=stSeGMamAUtaRC3X" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts17453"><i class="bi bi-download"></i> Download script </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts21396"><i class="bi bi-download"></i> Download script </button></p>
 
 
 
@@ -3498,7 +4111,7 @@ font-style: inherit;">85</span>)</span></code></pre></div>
 <p>As usual, code and other supporting materials are available below the vid.</p>
 <iframe width="560" height="315" src="https://www.youtube.com/embed/RDnRiGupF4U?si=zl7dGXrvsw5mbl2j" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts35292"><i class="bi bi-download"></i> Download script </button> <button class="btn btn-default downloadthis  " id="dnldts15822"><i class="bi bi-download"></i> Download slides </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts32903"><i class="bi bi-download"></i> Download script </button> <button class="btn btn-default downloadthis  " id="dnldts40843"><i class="bi bi-download"></i> Download slides </button></p>
 
 
 
@@ -3552,28 +4165,6 @@ font-style: inherit;">85</span>)</span></code></pre></div>
   <guid>https://equitableequations.com/posts/2025-07-14/</guid>
   <pubDate>Mon, 14 Jul 2025 05:00:00 GMT</pubDate>
   <media:content url="https://equitableequations.com/posts/2025-07-14/ggplot_AI thumb.png" medium="image" type="image/png" height="81" width="144"/>
-</item>
-<item>
-  <title>Can using an LLM for coding be ethical?</title>
-  <dc:creator>Andrew Gard</dc:creator>
-  <link>https://equitableequations.com/posts/2025-07-07/</link>
-  <description><![CDATA[ 
-
-
-
-
-<p>Arguably, coding assistance is the most ethical (least unethical?) way to use a large language model.</p>
-<iframe width="324" height="575.1" src="https://www.youtube.com/embed/UogHVS3SjFg" title="Can using an LLM for coding be ethical? #coding #ai #llms" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
-</iframe>
-
-
-
- ]]></description>
-  <category>AI</category>
-  <category>LLMs</category>
-  <guid>https://equitableequations.com/posts/2025-07-07/</guid>
-  <pubDate>Mon, 07 Jul 2025 05:00:00 GMT</pubDate>
-  <media:content url="https://equitableequations.com/posts/2025-07-07/rnd1.jpg" medium="image" type="image/jpeg"/>
 </item>
 </channel>
 </rss>
