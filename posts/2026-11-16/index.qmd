@@ -1,0 +1,160 @@
+---
+title: "Ridge regression in R"
+description: "Today I'm modeling college graduation rates using ridge regression. I'm not a nerd, you're the nerd."
+author:
+  - name: Andrew Gard
+date: 2026-11-16
+categories: [Machine learning, tidymodels] 
+image: "ridge in r thumb.png"
+draft: false 
+comments:
+  utterances:
+    repo: equitable-equations/website
+fig-width: 5
+fig-height: 3
+knitr:
+  opts_chunk:
+    fig.align: center
+---
+
+
+```{r}
+#| label: setup
+#| message: false
+
+library(tidymodels)
+library(ISLR2)
+# glmnet must also be installed but need not be loaded
+
+set.seed(0) # For reproducibility
+```
+
+**Ridge regression** addresses model instability by pushing coefficients slightly toward zero. Check out [this video](https://youtu.be/joVq2ND11v8) for a deeper explanation of why this might be desirable. TL/DR: it's the bias-variance tradeoff. 
+
+In this post, I'll model graduation rates at various US colleges using the `ISLR2::College` data set. We start by splitting the data. 
+
+```{r}
+split <- initial_split(College)
+split # 582 training obs, 195 testing obs
+
+train <- training(split)
+test <- testing(split)
+
+glimpse(train)
+```
+
+Since we'll be using tidymodels, we need to create a *model specification* (basically a custom modeling function) and a *recipe* (instructions for preprocessing) before bundling the two together into a *workflow.*
+
+```{r}
+my_ridge <- linear_reg(
+  engine = "glmnet",
+  mixture = 0, # zero for ridge, one for lasso
+  penalty = tune()) 
+
+my_rec <- recipe(Grad.Rate ~., data = train) |> 
+  step_zv(all_predictors()) |> 
+  step_dummy(all_nominal_predictors()) |> 
+  step_normalize(all_numeric_predictors())
+
+my_wf <- workflow(spec = my_ridge,
+                  preprocessor = my_rec)
+```
+
+When we fit our model, our preprocessing steps will be automatically applied. When we make predictions, the workflow will know when to use training data (for instance in computing means and sds for z-scores) and when to use new observations. Tidymodels is built to prevent data leakage, which is one if its main features. 
+
+Next we identify a good penalty value using cross validation. 
+
+```{r}
+# create split
+folds <- vfold_cv(
+  train,
+  v = 10,
+  repeats = 5) 
+folds # 10 folds 5 times for 50 rows
+
+tune_results <- tune_grid(
+  my_wf, 
+  folds
+)
+tune_results # 10 results per fold per rep
+tune_results$.metrics[[1]] # results for fold 1 rep 1
+
+rmse_path <- collect_metrics(tune_results) |> 
+  filter(.metric == "rmse")
+
+ggplot(rmse_path, aes(x = penalty,
+                      y = mean)) + 
+  geom_point() + 
+  geom_line()+
+  scale_x_log10(labels = scales::label_log()) +
+  labs(x = "Penalty (log scale)",
+       y = "CV error") +
+  theme_minimal()
+```
+
+The default range for $lambda$ doesn't appear to include the ideal value. We need to consider larger values until we see RMSE begin to increase.
+
+```{r}
+my_grid <- data.frame(
+  penalty = 10^seq(-1, 1, length.out = 20)
+)
+
+tune_results <- tune_grid(
+  my_wf, 
+  folds,
+  grid = my_grid
+)
+
+rmse_path <- collect_metrics(tune_results) |> 
+  filter(.metric == "rmse")
+
+ggplot(rmse_path, aes(x = penalty,
+                      y = mean)) + 
+  geom_point() + 
+  geom_line()+
+  scale_x_log10(labels = scales::label_log()) +
+  labs(x = "Penalty",
+       y = "Test error") +
+  theme_minimal()
+```
+
+The optimal value of $\lambda$ occurs around $10^{-.5} \approx 3.16$. We add that parameter value to our workflow using `select_best()` and `finalize_workflow()`.
+
+```{r}
+best_lambda <- select_best(
+  tune_results,
+  metric = "rmse"
+  )
+best_lambda # a tibble
+
+my_wf_final <- my_wf |> 
+  finalize_workflow(best_lambda)
+my_wf_final
+```
+
+We're finally ready to fit the model using training data. 
+
+```{r}
+my_wf_fit <- my_wf_final |> 
+  fit(data = train)
+
+tidy(my_wf_fit) # attractive results
+```
+
+Finally, we can check the performance of our model using the test set. 
+
+```{r}
+results <- augment(my_wf_fit, new_data = test)
+glimpse(results) # the test test plus model predictions
+
+rmse(results, 
+     truth = Grad.Rate,
+     estimate = .pred) # compare predictions with observations
+```
+
+This result is a slight improvement over simple linear regression.
+
+Want to watch me explain all this? I've got you covered:
+
+<iframe width="560" height="315" src="https://www.youtube.com/embed/qE-lC_jlXk8?si=GfTqgVuFKKT9eD7m" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+  
