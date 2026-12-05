@@ -2,7 +2,9 @@
 title: "Data"
 ---
 
-Here you can find data sets referenced in some of my vids. I've done my best to cite sources in cases where I'm not the creator. 
+Most data sets referenced in my vids can be accessed directly in R, usually via packages like `modeldata`, `ISLR2`, `GLMsData`, and, of course, the `tidyverse` family. I also frequently use sets taken from the [Tidy Tuesday](https://github.com/rfordatascience/tidytuesday) data challenge. Make sure to check out this amazing resource!
+
+Occasionally, I use original, modified, or harder-to-find data sets in my vids. These can be downloaded below. If you notice one missing, please let me know [here](mailto:equitable.equations@gmail.com).
 
 - **Scooby-Doo**: information about every episode of the long-running American TV show through February, 2021. Modified slightly from the version found on [Kaggle](https://www.kaggle.com/datasets/williamschooleman/scoobydoo-complete).  
 {{< downloadthis "docs/data/scooby.xlsx" label="Download scooby.xlsx" dname="scooby">}}
@@ -13,7 +15,6 @@ Here you can find data sets referenced in some of my vids. I've done my best to 
 - **Amy Winehouse**: Spotify data for every track by neo-soul singer Amy Winehouse. Obtained using the [`spotifyr` package](https://github.com/charlie86/spotifyr)  before Spotify closed their public API in the fall of 2024.  
 {{< downloadthis "docs/data/erykah.xlsx" label="Download amy.csv" dname="amy">}}
 
-Note: Built-in and packaged R data sets are *not* included here. Common data packages used in my vids include `modeldata`, `ISLR2`, `GLMsData`, and, of course, the `tidyverse` family. 
 
 
 
