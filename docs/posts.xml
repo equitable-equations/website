@@ -27,6 +27,7 @@
 
 <iframe width="560" height="315" src="https://www.youtube.com/embed/0D6UMcH3zbo?si=pxLiCGLdxFNt4XMm" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
+<p><button class="btn btn-default downloadthis  " id="dnldts30953"><i class="bi bi-download"></i> Download quarto notes </button> <button class="btn btn-default downloadthis  " id="dnldts26409"><i class="bi bi-download"></i> Download html notes </button></p>
 
 
 

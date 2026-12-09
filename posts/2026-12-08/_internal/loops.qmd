@@ -1,0 +1,119 @@
+---
+title: "Loops in R"
+format: html
+embed-resources: true
+---
+
+Automating repetitive tasks is a huge part of programming. The most computer science-y way of doing it is with the **loop**. 
+
+## For loops
+
+A **for loop** executes a set of commands once for each element in a vector. For instance, the following code chunk prints the squares of the first 10 integers. 
+
+```{r}
+for (i in 1:10){
+  print(i^2)
+}
+```
+
+Results aren't autoprinted inside of loops, so the `print()` statement above is necessary if you want to actually see the squares. 
+
+```{r}
+for (j in 1:10){
+  j^2
+} # no output
+```
+
+Loops can iterate over other sorts of vectors as well. Use this fact to write clearer code.
+
+```{r}
+state.name # built-in vector of US state names
+
+for (name in state.name){
+  print(toupper(name))
+}
+```
+
+Assignments done inside of a loop persist after the loop is completed. For instance, the next chunk sequentially adds all the elements of a vector.
+
+```{r}
+my_nums <- 1:10 # to be added
+running_total <- 0 # initialize variable
+
+for (k in my_nums){
+  running_total <- running_total + k
+}
+running_total
+```
+
+The letter k here is called an *index*. It keeps track of which step of the iteration is being executed. While any valid variable name can be used for the index, it's a good idea to be descriptive when possible, as in the states example. 
+
+At the end of a loop, the index variable will remain in your working environment. 
+
+```{r}
+k # last value of this index
+```
+
+## `while` and `repeat`
+
+A closely related structure is the **while loop**. This repeats a set of commands until a stopping condition is fulfilled. 
+
+The next chunk counts down by twos from 15, stopping before the results become negative.
+
+```{r}
+val <- 15
+
+while (val > 0){
+  print(val)
+  val <- val - 2
+}
+```
+
+The `break` command can be used to prematurely exit a loop. Typically this is done in conjunction with an if-else statement. 
+
+```{r}
+val <- 15
+
+while (val > 0){
+  if (val == 7) break 
+  print(val)
+  val <- val - 2
+}
+```
+
+If a loop should *only* stop when a break is reached, use `repeat` instead of `for` or `while`.
+
+```{r}
+val <- 15
+
+repeat{
+  print(val)
+  val <- val - 2
+  if (val <= 0) break
+}
+```
+
+## Alternatives to loops
+
+When using R for data applications, loops are usually unnecessary because other, simpler, tools exist. Most common R functions are vectorized, meaning that if passed a vector, they'll automatically be applied to each element.
+
+```{r}
+toupper(state.name)
+```
+
+In situation where this doesn't work, consider `lapply()` or one of the `purrr::map()` functions, all of which apply a given function to every element of a vector or list.
+
+For instance, we might want to know the type of every column in a data frame:
+
+```{r}
+typeof(airquality) # not what we want
+lapply(airquality, typeof) # a list of values
+purrr::map_chr(airquality, typeof) # a character vector
+```
+
+For more on `map_chr` and friends, check out my vid on the `purrr` package [here](https://youtu.be/nd-Y8b22YaQ).
+
+
+
+
+
