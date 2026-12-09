@@ -15,7 +15,27 @@
 <link>https://equitableequations.com/posts.html</link>
 </image>
 <generator>quarto-1.7.32</generator>
-<lastBuildDate>Mon, 16 Nov 2026 06:00:00 GMT</lastBuildDate>
+<lastBuildDate>Tue, 08 Dec 2026 06:00:00 GMT</lastBuildDate>
+<item>
+  <title>Loops in R: for, while, and repeat</title>
+  <dc:creator>Andrew Gard</dc:creator>
+  <link>https://equitableequations.com/posts/2026-12-08/</link>
+  <description><![CDATA[ 
+
+
+
+
+<iframe width="560" height="315" src="https://www.youtube.com/embed/0D6UMcH3zbo?si=pxLiCGLdxFNt4XMm" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
+</iframe>
+
+
+
+ ]]></description>
+  <category>Programming</category>
+  <guid>https://equitableequations.com/posts/2026-12-08/</guid>
+  <pubDate>Tue, 08 Dec 2026 06:00:00 GMT</pubDate>
+  <media:content url="https://equitableequations.com/posts/2026-12-08/loops thumb.png" medium="image" type="image/png" height="81" width="144"/>
+</item>
 <item>
   <title>Ridge regression in R</title>
   <dc:creator>Andrew Gard</dc:creator>
@@ -3578,7 +3598,7 @@ font-style: inherit;">"(chicken|hog)s"</span>)</span></code></pre></div>
 <p>If something here isn’t clear, there’s a good chance you’ll find an explanation in my vid on the subject:</p>
 <iframe width="560" height="315" src="https://www.youtube.com/embed/wy0cEKYeaF8?si=RktCufxzNGzK8UEi" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
 </iframe>
-<p><button class="btn btn-default downloadthis  " id="dnldts12336"><i class="bi bi-download"></i> Download Quarto </button> <button class="btn btn-default downloadthis  " id="dnldts7996"><i class="bi bi-download"></i> Download html </button></p>
+<p><button class="btn btn-default downloadthis  " id="dnldts56318"><i class="bi bi-download"></i> Download Quarto </button> <button class="btn btn-default downloadthis  " id="dnldts51090"><i class="bi bi-download"></i> Download html </button></p>
 <p>This post will be cross-listed on <a href="https://www.r-bloggers.com/">R-bloggers</a>, a site that I totally recommend.</p>
 
 
@@ -3588,6 +3608,7 @@ font-style: inherit;">"(chicken|hog)s"</span>)</span></code></pre></div>
   <category>regex</category>
   <category>stringr</category>
   <category>R-bloggers</category>
+  <category>Programming</category>
   <guid>https://equitableequations.com/posts/2026-08-24/</guid>
   <pubDate>Mon, 24 Aug 2026 05:00:00 GMT</pubDate>
   <media:content url="https://equitableequations.com/posts/2026-08-24/regex thumb.png" medium="image" type="image/png" height="81" width="144"/>
@@ -4143,28 +4164,6 @@ font-style: inherit;">85</span>)</span></code></pre></div>
   <guid>https://equitableequations.com/posts/2025-07-25/</guid>
   <pubDate>Fri, 25 Jul 2025 05:00:00 GMT</pubDate>
   <media:content url="https://equitableequations.com/posts/2025-07-25/counting thumb.png" medium="image" type="image/png" height="81" width="144"/>
-</item>
-<item>
-  <title>How to show a ggplot to an AI assistant</title>
-  <dc:creator>Andrew Gard</dc:creator>
-  <link>https://equitableequations.com/posts/2025-07-14/</link>
-  <description><![CDATA[ 
-
-
-
-
-<iframe width="560" height="315" src="https://www.youtube.com/embed/-mYInTbBMQ4?si=6vGHu8YvK-vithO6" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="">
-</iframe>
-
-
-
- ]]></description>
-  <category>AI</category>
-  <category>ellmer</category>
-  <category>LLMs</category>
-  <guid>https://equitableequations.com/posts/2025-07-14/</guid>
-  <pubDate>Mon, 14 Jul 2025 05:00:00 GMT</pubDate>
-  <media:content url="https://equitableequations.com/posts/2025-07-14/ggplot_AI thumb.png" medium="image" type="image/png" height="81" width="144"/>
 </item>
 </channel>
 </rss>

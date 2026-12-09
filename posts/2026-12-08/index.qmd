@@ -1,0 +1,21 @@
+---
+title: "Loops in R: `for`, `while`, and `repeat`"
+description: "Loops let you automate repetitive tasks that you'd otherwise have to do manually. Hey, sometimes the best data scientist is a lazy data scientist."
+author:
+  - name: Andrew Gard
+date: 2026-12-08
+categories: [Programming] 
+image: "loops thumb.png"
+draft: false 
+comments:
+  utterances:
+    repo: equitable-equations/website
+fig-width: 5
+fig-height: 3
+knitr:
+  opts_chunk:
+    fig.align: center
+---
+
+<iframe width="560" height="315" src="https://www.youtube.com/embed/0D6UMcH3zbo?si=pxLiCGLdxFNt4XMm" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+  

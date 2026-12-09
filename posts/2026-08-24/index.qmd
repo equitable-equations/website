@@ -4,7 +4,7 @@ description: "Regular expressions let you search and manipulate strings based on
 author:
   - name: Andrew Gard
 date: 2026-08-24
-categories: [regex, stringr, R-bloggers] 
+categories: [regex, stringr, R-bloggers, Programming] 
 image: "regex thumb.png"
 draft: false 
 comments:
